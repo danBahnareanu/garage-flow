@@ -1,10 +1,10 @@
+import { HeaderIconButton } from '@/components/AppHeader';
 import { Colors } from '@/constants/colors';
 import { BottomSheetModal } from '@/features/cars/components/BottomSheetModal';
 import { Car } from '@/features/cars/types/car.types';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -138,23 +138,11 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   );
 };
 
-export const MenuButton: React.FC<{ onPress: () => void }> = ({ onPress }) => {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.menuButton, { opacity: pressed ? 0.7 : 1 }]}>
-      <Ionicons name="ellipsis-horizontal" size={24} color={Colors.white}/>
-    </Pressable>
-  );
-};
+export const MenuButton: React.FC<{ onPress: () => void }> = ({ onPress }) => (
+  <HeaderIconButton icon="ellipsis-horizontal" onPress={onPress} accessibilityLabel="Open menu" />
+);
 
 const styles = StyleSheet.create({
-  menuButton: {
-    padding: 8,
-    marginRight: 8,
-    backgroundColor: Colors.surface,
-    borderRadius: 20,
-  },
   sheetContent: {
     paddingBottom: 40,
     minHeight: '30%',

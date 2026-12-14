@@ -2,7 +2,7 @@ import { Colors } from '@/constants/colors';
 import * as Crypto from 'expo-crypto'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native'
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import useCarStore from '../store/carList.store'
 import { Car } from '../types/car.types'
@@ -20,12 +20,17 @@ export default function CarForm() {
   const [engineCode, setEngineCode] = useState('')
 
   const handleSubmit = () => {
+    const parsedYear = parseInt(year, 10)
+    if (!make.trim() || !model.trim() || !licensePlate.trim() || isNaN(parsedYear)) {
+      Alert.alert('Error', 'Please fill required fields')
+      return
+    }
     const newCar: Car = {
       id: Crypto.randomUUID(),
       name: name || undefined,
       make,
       model,
-      year: parseInt(year) || new Date().getFullYear(),
+      year: parsedYear,
       licensePlate,
       fuel,
       engineCode,
@@ -40,28 +45,28 @@ export default function CarForm() {
         <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>Add New Car</Text>
           <TextInput
-            placeholder="Name (optional, e.g. My Daily Driver)"
+            placeholder="Name (e.g. My Daily Driver)"
             placeholderTextColor={Colors.textMuted}
             value={name}
             onChangeText={setName}
             style={styles.input}
           />
           <TextInput
-            placeholder="Make"
+            placeholder="Make *"
             placeholderTextColor={Colors.textMuted}
             value={make}
             onChangeText={setMake}
             style={styles.input}
           />
           <TextInput
-            placeholder="Model"
+            placeholder="Model *"
             placeholderTextColor={Colors.textMuted}
             value={model}
             onChangeText={setModel}
             style={styles.input}
           />
           <TextInput
-            placeholder="Year"
+            placeholder="Year *"
             placeholderTextColor={Colors.textMuted}
             value={year}
             onChangeText={setYear}
@@ -69,14 +74,14 @@ export default function CarForm() {
             style={styles.input}
           />
           <TextInput
-            placeholder="License Plate"
+            placeholder="License Plate *"
             placeholderTextColor={Colors.textMuted}
             value={licensePlate}
             onChangeText={setLicensePlate}
             style={styles.input}
           />
           <TextInput
-            placeholder="Engine Code (optional)"
+            placeholder="Engine Code"
             placeholderTextColor={Colors.textMuted}
             value={engineCode}
             onChangeText={setEngineCode}

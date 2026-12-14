@@ -1,3 +1,4 @@
+import { AppHeader } from '@/components/AppHeader';
 import { Colors } from '@/constants/colors';
 import { DropdownMenu, MenuButton } from '@/features/cars/components/DropdownMenu';
 import { NotificationSettingsModal } from '@/features/cars/components/NotificationSettingsModal';
@@ -26,14 +27,8 @@ export default function Layout() {
   return (
     <>
       <Stack screenOptions={{
-          headerStyle: {
-            backgroundColor: Colors.background,
-          },
-          headerTintColor: Colors.white,
-          headerShadowVisible: false,
-          headerTitleStyle: {
-            fontWeight: 'bold',
-          },
+          // Custom JS header so OS restyles (e.g. iOS 26 Liquid Glass) don't affect it
+          header: (props) => <AppHeader {...props} />,
         }}>
         <Stack.Screen
           name="index"

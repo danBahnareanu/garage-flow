@@ -84,11 +84,16 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
   };
 
   const handleSave = () => {
+    const parsedYear = parseInt(year, 10);
+    if (!make.trim() || !model.trim() || !licensePlate.trim() || isNaN(parsedYear)) {
+      Alert.alert('Error', 'Please fill required fields');
+      return;
+    }
     onSave({
       name: name || undefined,
       make: make || undefined,
       model: model || undefined,
-      year: year ? parseInt(year, 10) : undefined,
+      year: parsedYear,
       licensePlate: licensePlate || undefined,
       fuel: fuel as 'petrol' | 'diesel' | 'electric' | 'hybrid' || undefined,
       purchasePrice: purchasePrice ? parseFloat(purchasePrice) : undefined,
@@ -121,7 +126,7 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
 
       <View style={styles.basicInfoGrid}>
         <View style={styles.gridItem}>
-          <Text style={styles.label}>Make</Text>
+          <Text style={styles.label}>Make *</Text>
           <TextInput
             style={styles.input}
             value={make}
@@ -131,7 +136,7 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
           />
         </View>
         <View style={styles.gridItem}>
-          <Text style={styles.label}>Model</Text>
+          <Text style={styles.label}>Model *</Text>
           <TextInput
             style={styles.input}
             value={model}
@@ -144,7 +149,7 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
 
       <View style={styles.basicInfoGrid}>
         <View style={styles.gridItem}>
-          <Text style={styles.label}>Year</Text>
+          <Text style={styles.label}>Year *</Text>
           <TextInput
             style={styles.input}
             value={year}
@@ -168,7 +173,7 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
 
       <View style={styles.basicInfoGrid}>
         <View style={styles.gridItem}>
-          <Text style={styles.label}>License Plate</Text>
+          <Text style={styles.label}>License Plate *</Text>
           <TextInput
             style={styles.input}
             value={licensePlate}

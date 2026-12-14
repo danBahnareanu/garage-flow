@@ -504,7 +504,7 @@ const handleDeleteTaxonomyWithContext = (kind: 'category' | 'type', item: Taxono
                 onConfirm={(d) => onConfirm('date', d)}
                 onCancel={() => hidePicker('date')}
               />
-              <Text style={localStyles.label}>Mileage * (km)</Text>
+              <Text style={localStyles.label}>Mileage (km) *</Text>
               <TextInput
                 style={localStyles.input}
                 value={mileage}

@@ -68,7 +68,7 @@ export const ItemEditorModal: React.FC<ItemEditorModalProps> = ({
             {mode === 'add' ? 'Add' : 'Edit'} {title}
           </Text>
 
-          <Text style={styles.label}>Name</Text>
+          <Text style={styles.label}>Name *</Text>
           <TextInput
             style={styles.input}
             value={name}

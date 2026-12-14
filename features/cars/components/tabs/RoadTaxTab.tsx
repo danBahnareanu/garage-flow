@@ -269,7 +269,7 @@ export const RoadTaxTab: React.FC<RoadTaxTabProps> = ({ carId, carName, vignette
                 onConfirm={(d) => onConfirm('expiryDate', d)}
                 onCancel={() => hidePicker('expiryDate')}
               />
-              <Text style={styles.label}>Cost * (€)</Text>
+              <Text style={styles.label}>Cost (€) *</Text>
               <TextInput
                 style={styles.input}
                 value={cost}

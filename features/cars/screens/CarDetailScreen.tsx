@@ -1,4 +1,5 @@
 import { Colors } from '@/constants/colors';
+import { resolveLocalUri } from '@/features/cars/utils/mediaStorage';
 import { CostBreakdownChart } from '@/features/cars/components/CostBreakdownChart';
 import useCarStore from '@/features/cars/store/carList.store';
 import { Car } from '@/features/cars/types/car.types';
@@ -145,9 +146,9 @@ const CarDetailScreen = () => {
         {/* Car Image */}
         <View style={styles.imageContainer}>
           
-          {car.imageUrl ? (
+          {resolveLocalUri(car.imageUrl) ? (
             <Image
-              source={{ uri: car.imageUrl }}
+              source={{ uri: resolveLocalUri(car.imageUrl) }}
               style={styles.carImage}
               contentFit="cover"
             />

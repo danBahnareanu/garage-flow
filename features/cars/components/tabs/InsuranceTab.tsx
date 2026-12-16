@@ -12,6 +12,7 @@ import {
   requestPermissions,
   scheduleInsuranceNotifications,
 } from '@/features/cars/utils/notificationService';
+import { resolveLocalUri } from '@/features/cars/utils/mediaStorage';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
@@ -60,7 +61,7 @@ export const InsuranceTab: React.FC<InsuranceTabProps> = ({ carId, carName, insu
       setDate('expiryDate', new Date(record.expiryDate));
       setCost(record.cost.toString());
       setCoverageType(record.coverageType || '');
-      setPdfUri(record.pdfUri);
+      setPdfUri(resolveLocalUri(record.pdfUri));
     } else {
       setEditingId(null);
       setProvider('');
@@ -134,7 +135,7 @@ export const InsuranceTab: React.FC<InsuranceTabProps> = ({ carId, carName, insu
     if (result.canceled) return;
 
     const sourceUri = result.assets[0].uri;
-    const originalName = result.assets[0].name || `${Date.now()}.pdf`;
+    const originalName = (result.assets[0].name || `${Date.now()}.pdf`).replace(/[\\/]/g, '_');
     const fileName = `insurance-${Date.now()}-${originalName}`;
 
     const dest = new File(Paths.document, fileName);
@@ -169,10 +170,13 @@ export const InsuranceTab: React.FC<InsuranceTabProps> = ({ carId, carName, insu
               key={record.id}
               style={ls.card}
               onPress={() => {
-                if (record.pdfUri) {
+                const localPdf = resolveLocalUri(record.pdfUri);
+                if (record.pdfUri && !localPdf) {
+                  Alert.alert('Document missing', 'The attached PDF could not be found on this device. Edit the record to attach it again.');
+                } else if (localPdf) {
                   router.push({
                     pathname: '/cars/pdf-viewer' as any,
-                    params: { uri: record.pdfUri },
+                    params: { uri: localPdf },
                   });
                 }
               }}

@@ -6,13 +6,57 @@ import { Platform } from 'react-native';
 import template from '../../../assets/import-template/garage-flow-export-template.json';
 import { Car } from '../types/car.types';
 import { CategoryItem, MaintTypeItem } from '../types/taxonomy.types';
+import { ExportedMedia, getFileName, readMediaForExport, resolveLocalUri, writeImportedMedia } from './mediaStorage';
 
 interface CarExportEnvelope {
-  version: 2;
+  version: 2 | 3;
   categories: CategoryItem[];
   maintTypes: MaintTypeItem[];
   cars: Car[];
+  /** v3+: car images and documents embedded as base64, keyed by file name. */
+  media?: Record<string, ExportedMedia>;
 }
+
+const collectMedia = async (cars: Car[]): Promise<Record<string, ExportedMedia>> => {
+  const uris = cars.flatMap((car) => [
+    car.imageUrl,
+    ...(car.insuranceHistory ?? []).map((r) => r.pdfUri),
+  ]);
+  const media: Record<string, ExportedMedia> = {};
+  for (const uri of uris) {
+    if (!uri) continue;
+    const key = getFileName(uri);
+    if (!key || media[key]) continue;
+    const entry = await readMediaForExport(uri);
+    if (entry) media[key] = entry;
+  }
+  return media;
+};
+
+/**
+ * Restores embedded media to this device and rewrites the car's file URIs to
+ * point at the local copies. References that cannot be resolved are dropped so
+ * the UI does not try to open files that do not exist.
+ */
+const restoreMedia = (cars: Car[], media: Record<string, ExportedMedia>): Car[] => {
+  const written = new Map<string, string | undefined>();
+  const relink = (uri?: string): string | undefined => {
+    if (!uri) return undefined;
+    const key = getFileName(uri);
+    const entry = media[key];
+    if (entry) {
+      if (!written.has(key)) written.set(key, writeImportedMedia(entry));
+      return written.get(key);
+    }
+    return resolveLocalUri(uri);
+  };
+
+  return cars.map((car) => ({
+    ...car,
+    imageUrl: relink(car.imageUrl),
+    insuranceHistory: car.insuranceHistory?.map((r) => ({ ...r, pdfUri: relink(r.pdfUri) })),
+  }));
+};
 
 export const isValidCar = (obj: unknown): obj is Car => {
   if (typeof obj !== 'object' || obj === null) return false;
@@ -34,7 +78,10 @@ export const exportCarsToFile = async (cars: Car[], categories: CategoryItem[], 
   if (cars.length === 0) {
     jsonData = JSON.stringify(template, null, 2);
   } else {
-    const envelope: CarExportEnvelope = { version: 2, categories, maintTypes, cars };
+    setIsLoading?.(true);
+    const media = await collectMedia(cars);
+    setIsLoading?.(false);
+    const envelope: CarExportEnvelope = { version: 3, categories, maintTypes, cars, media };
     jsonData = JSON.stringify(envelope, null, 2);
   }
 
@@ -100,19 +147,21 @@ export const pickAndReadCarFile = async (setIsLoading?: (loading: boolean) => vo
   let rawCars: unknown[];
   let importedCategories: CategoryItem[] = [];
   let importedMaintTypes: MaintTypeItem[] = [];
+  let importedMedia: Record<string, ExportedMedia> = {};
 
   if (Array.isArray(raw)) {
     rawCars = raw;
   } else if (
     raw !== null &&
     typeof raw === 'object' &&
-    (raw as CarExportEnvelope).version === 2 &&
+    ((raw as CarExportEnvelope).version === 2 || (raw as CarExportEnvelope).version === 3) &&
     Array.isArray((raw as CarExportEnvelope).cars) &&
     Array.isArray((raw as CarExportEnvelope).categories)
   ) {
     rawCars = (raw as CarExportEnvelope).cars;
     importedCategories = (raw as CarExportEnvelope).categories;
     importedMaintTypes = (raw as CarExportEnvelope).maintTypes ?? [];
+    importedMedia = (raw as CarExportEnvelope).media ?? {};
   } else {
     throw new Error('Invalid format: unrecognized file structure');
   }
@@ -121,5 +170,7 @@ export const pickAndReadCarFile = async (setIsLoading?: (loading: boolean) => vo
     throw new Error('Invalid car data: missing required fields');
   }
 
-  return { canceled: false, cars: rawCars as Car[], categories: importedCategories, maintTypes: importedMaintTypes };
+  const cars = restoreMedia(rawCars as Car[], importedMedia);
+
+  return { canceled: false, cars, categories: importedCategories, maintTypes: importedMaintTypes };
 };

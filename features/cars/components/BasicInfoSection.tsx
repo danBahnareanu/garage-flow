@@ -1,12 +1,34 @@
 import { Colors } from '@/constants/colors';
 import { styles } from '@/features/cars/styles/editCarDetail.styles';
 import { Car } from '@/features/cars/types/car.types';
+import { persistToDocuments, resolveLocalUri } from '@/features/cars/utils/mediaStorage';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 
 const IMAGE_ASPECT = 16 / 9;
+
+/**
+ * Android's Color.parseColor (used by the cropper) only accepts #RRGGBB or
+ * #AARRGGBB and throws "Unknown color" on shorthand like '#fff', which makes
+ * the cropper fail to open. Expand shorthand / CSS-order alpha accordingly.
+ */
+const toAndroidHex = (color: string): string => {
+  const hex = color.trim();
+  if (/^#[0-9a-f]{3}$/i.test(hex)) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
+  }
+  if (/^#[0-9a-f]{4}$/i.test(hex)) {
+    const [r, g, b, a] = hex.slice(1).split('').map((c) => c + c);
+    return `#${a}${r}${g}${b}`;
+  }
+  if (/^#[0-9a-f]{8}$/i.test(hex)) {
+    // CSS order is #RRGGBBAA; Android expects #AARRGGBB
+    return `#${hex.slice(7, 9)}${hex.slice(1, 7)}`;
+  }
+  return hex;
+};
 
 const cropperOptions = {
   mediaType: 'photo' as const,
@@ -15,10 +37,10 @@ const cropperOptions = {
   compressImageQuality: 0.8,
   cropperToolbarTitle: 'Crop Image',
   // Android cropper theming (ignored on iOS)
-  cropperToolbarColor: Colors.background,
-  cropperToolbarWidgetColor: Colors.white,
-  cropperStatusBarColor: Colors.background,
-  cropperActiveWidgetColor: Colors.primary,
+  cropperToolbarColor: toAndroidHex(Colors.background),
+  cropperToolbarWidgetColor: toAndroidHex(Colors.white),
+  cropperStatusBarColor: toAndroidHex(Colors.background),
+  cropperActiveWidgetColor: toAndroidHex(Colors.primary),
 };
 
 const isPickerCancelled = (error: unknown): boolean =>
@@ -58,27 +80,38 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
     setColor(car.color || '');
     setTransmission(car.transmission || '');
     setNotes(car.notes || '');
-    setImageUrl(car.imageUrl || '');
+    // A stored image may no longer exist (e.g. imported from another phone or
+    // purged from cache). Treat it as "no image" so the picker opens normally.
+    setImageUrl(resolveLocalUri(car.imageUrl) || '');
     setSold(car.sold ?? false);
   }, [car]);
 
   const pickImage = async () => {
     try {
       const image = await ImageCropPicker.openPicker({ ...cropperOptions, cropping: true });
-      setImageUrl(image.path);
+      // The cropper writes to a temp folder the OS may clear; keep our own copy.
+      setImageUrl(persistToDocuments(image.path, 'car-image'));
     } catch (error) {
       if (isPickerCancelled(error)) return;
+      console.error('Image pick error:', error);
       Alert.alert('Error', 'Could not load the selected image. Please try again.');
     }
   };
 
   const adjustCrop = async () => {
-    if (!imageUrl) return;
+    const currentUri = resolveLocalUri(imageUrl);
+    if (!currentUri) {
+      // The original file is gone; let the user pick a new image instead.
+      setImageUrl('');
+      await pickImage();
+      return;
+    }
     try {
-      const image = await ImageCropPicker.openCropper({ ...cropperOptions, path: imageUrl });
-      setImageUrl(image.path);
+      const image = await ImageCropPicker.openCropper({ ...cropperOptions, path: currentUri });
+      setImageUrl(persistToDocuments(image.path, 'car-image'));
     } catch (error) {
       if (isPickerCancelled(error)) return;
+      console.error('Image crop error:', error);
       Alert.alert('Error', 'Could not crop the image. Try selecting it again.');
     }
   };

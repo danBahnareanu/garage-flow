@@ -3,6 +3,7 @@ import { Colors } from '@/constants/colors';
 import { DropdownMenu, MenuButton } from '@/features/cars/components/DropdownMenu';
 import { NotificationSettingsModal } from '@/features/cars/components/NotificationSettingsModal';
 import { useDropdownMenu } from '@/features/cars/hooks/useDropdownMenu';
+import { useNotificationPermissionWatcher } from '@/features/cars/hooks/useNotificationPermissionWatcher';
 import { Stack } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
@@ -23,6 +24,7 @@ export default function Layout() {
     closeNotificationSettings,
     handleMenuClosed,
   } = useDropdownMenu();
+  useNotificationPermissionWatcher();
 
   return (
     <>

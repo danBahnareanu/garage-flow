@@ -1,10 +1,14 @@
 import { Colors } from '@/constants/colors';
 import { BottomSheetModal } from '@/features/cars/components/BottomSheetModal';
 import useSettingsStore from '@/features/cars/store/settings.store';
-import { REMINDER_OFFSETS } from '@/features/cars/utils/notificationService';
+import {
+  areNotificationsEnabled,
+  openNotificationSettings,
+  REMINDER_OFFSETS,
+} from '@/features/cars/utils/notificationService';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AppState, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 
 interface NotificationSettingsModalProps {
   visible: boolean;
@@ -17,6 +21,21 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
 }) => {
   const enabledReminderDays = useSettingsStore((state) => state.enabledReminderDays);
   const toggleReminderDay = useSettingsStore((state) => state.toggleReminderDay);
+  const [systemEnabled, setSystemEnabled] = useState(true);
+
+  // Check OS-level permission when the sheet opens, and again when the user
+  // comes back from the Settings app
+  useEffect(() => {
+    if (!visible) return;
+    const refresh = () => {
+      areNotificationsEnabled().then(setSystemEnabled).catch(() => {});
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => sub.remove();
+  }, [visible]);
 
   return (
     <BottomSheetModal
@@ -33,6 +52,20 @@ export const NotificationSettingsModal: React.FC<NotificationSettingsModalProps>
       <Text style={styles.description}>
         Choose when to be reminded before insurance, inspections and road tax expire.
       </Text>
+
+      {!systemEnabled && (
+        <View style={styles.permissionBox}>
+          <View style={styles.permissionTextRow}>
+            <Ionicons name="warning-outline" size={20} color={Colors.warningSoft} />
+            <Text style={styles.permissionText}>
+              Notifications are turned off for Garage Flow, so no reminders will be shown.
+            </Text>
+          </View>
+          <TouchableOpacity style={styles.permissionButton} onPress={openNotificationSettings}>
+            <Text style={styles.permissionButtonText}>Open Settings</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {REMINDER_OFFSETS.map((offset) => (
         <View key={offset.days} style={styles.settingRow}>
@@ -92,6 +125,38 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     fontSize: 16,
     fontWeight: '500',
+  },
+  permissionBox: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.warningSoft,
+    backgroundColor: Colors.background,
+    gap: 12,
+  },
+  permissionTextRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  permissionText: {
+    flex: 1,
+    color: Colors.textPrimary,
+    fontSize: 14,
+  },
+  permissionButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primary,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  permissionButtonText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: '600',
   },
   warningText: {
     color: Colors.warningSoft,

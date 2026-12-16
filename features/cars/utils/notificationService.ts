@@ -1,5 +1,6 @@
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import useSettingsStore from '../store/settings.store';
 import { Car, InspectionRecord, InsuranceRecord, VignetteRecord } from '../types/car.types';
 
@@ -35,9 +36,109 @@ export function setupNotificationHandler() {
   }
 }
 
+/**
+ * Whether reminders can actually be shown. On Android the user can also block
+ * just the "Reminders" channel (e.g. long-press a notification → turn off),
+ * which leaves the permission granted but silences every reminder.
+ */
+export async function areNotificationsEnabled(): Promise<boolean> {
+  const { granted } = await Notifications.getPermissionsAsync();
+  if (!granted) return false;
+
+  if (Platform.OS === 'android') {
+    const channel = await Notifications.getNotificationChannelAsync(REMINDER_CHANNEL_ID);
+    if (channel && channel.importance === Notifications.AndroidImportance.NONE) return false;
+  }
+  return true;
+}
+
+/** Opens the app's notification settings (Android) or the app's Settings page (iOS). */
+export const openNotificationSettings = async () => {
+  const androidPackage = Constants.expoConfig?.android?.package;
+  if (Platform.OS === 'android' && androidPackage) {
+    try {
+      await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+        { key: 'android.provider.extra.APP_PACKAGE', value: androidPackage },
+      ]);
+      return;
+    } catch {
+      // Fall back to the App info screen below
+    }
+  }
+  await Linking.openSettings();
+};
+
+/*
+ * Permission state as last seen by this module. A grant made through the
+ * in-app system prompt is handled by the code that asked for it, so
+ * `detectPermissionGrantedOutsideApp` must not treat it as an outside change
+ * (otherwise both would schedule reminders and the user gets duplicates).
+ * The prompt itself fires AppState 'active' when it closes, on both platforms.
+ */
+let knownEnabled: boolean | null = null;
+let requestInFlight = false;
+
+/**
+ * Returns true once when notifications went from off to on outside the app
+ * (i.e. in the Settings app), so reminders can be (re)scheduled.
+ */
+export async function detectPermissionGrantedOutsideApp(): Promise<boolean> {
+  if (requestInFlight) return false;
+  const enabled = await areNotificationsEnabled();
+  // A system prompt may have opened or finished while we were waiting
+  if (requestInFlight) return false;
+
+  const wasEnabled = knownEnabled;
+  knownEnabled = enabled;
+  return wasEnabled === false && enabled;
+}
+
+// Shown at most once per app session: requestPermissions runs on every record
+// save, and repeating the alert each time would be nagging.
+let deniedAlertShown = false;
+
+const showNotificationsDeniedAlert = () => {
+  if (deniedAlertShown) return;
+  deniedAlertShown = true;
+  Alert.alert(
+    'Notifications are off',
+    'Garage Flow can remind you before insurance, inspections and road tax expire. You can allow notifications in Settings.',
+    [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: openNotificationSettings },
+    ],
+  );
+};
+
+/**
+ * Returns whether notifications may be scheduled. Asks the user when the OS
+ * still allows it; once they have denied it (the OS never re-prompts), points
+ * them to Settings instead of failing silently.
+ */
 export async function requestPermissions(): Promise<boolean> {
-  const { status } = await Notifications.requestPermissionsAsync();
-  return status === 'granted';
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) {
+    knownEnabled = true;
+    return true;
+  }
+
+  if (current.canAskAgain) {
+    requestInFlight = true;
+    try {
+      const { granted } = await Notifications.requestPermissionsAsync();
+      // Update before clearing the flag (same synchronous step) so the
+      // watcher never sees a stale "off" after this grant
+      knownEnabled = granted;
+      // If they just said no in the system prompt, respect it for now
+      return granted;
+    } finally {
+      requestInFlight = false;
+    }
+  }
+
+  knownEnabled = false;
+  showNotificationsDeniedAlert();
+  return false;
 }
 
 // --- Generic scheduling core ---

@@ -85,6 +85,46 @@ export const exportCarsToFile = async (cars: Car[], categories: CategoryItem[], 
     jsonData = JSON.stringify(envelope, null, 2);
   }
 
+  return saveOrShareFile({
+    fileName,
+    extension: 'json',
+    data: jsonData,
+    mimeType: 'application/json',
+    uti: 'public.json',
+    dialogTitle: 'Export Car List',
+    setIsLoading,
+  });
+};
+
+export interface SaveOrShareOptions {
+  /** File name without extension. */
+  fileName: string;
+  extension: string;
+  data: string;
+  encoding?: 'utf8' | 'base64';
+  mimeType: string;
+  /** iOS Uniform Type Identifier, used by the share sheet. */
+  uti?: string;
+  dialogTitle?: string;
+  setIsLoading?: (loading: boolean) => void;
+}
+
+export type SaveOrShareResult = { success: boolean; filePath?: string; shared?: boolean };
+
+/**
+ * Android: asks for a folder and writes the file there.
+ * iOS: writes the file to the cache and opens the share sheet.
+ */
+export const saveOrShareFile = async ({
+  fileName,
+  extension,
+  data,
+  encoding = 'utf8',
+  mimeType,
+  uti,
+  dialogTitle,
+  setIsLoading,
+}: SaveOrShareOptions): Promise<SaveOrShareResult> => {
   if (Platform.OS === 'android') {
     const permissions = await StorageAccessFramework.requestDirectoryPermissionsAsync();
     if (!permissions.granted) {
@@ -92,35 +132,38 @@ export const exportCarsToFile = async (cars: Car[], categories: CategoryItem[], 
     }
 
     setIsLoading?.(true);
-    const fileUri = await StorageAccessFramework.createFileAsync(
-      permissions.directoryUri,
-      fileName,
-      'application/json',
-    );
-    await StorageAccessFramework.writeAsStringAsync(fileUri, jsonData);
-    setIsLoading?.(false);
-
-    return { success: true, filePath: fileUri, shared: false };
+    try {
+      // Android appends the extension based on the MIME type.
+      const fileUri = await StorageAccessFramework.createFileAsync(
+        permissions.directoryUri,
+        fileName,
+        mimeType,
+      );
+      await StorageAccessFramework.writeAsStringAsync(fileUri, data, { encoding });
+      return { success: true, filePath: fileUri, shared: false };
+    } finally {
+      setIsLoading?.(false);
+    }
   }
 
   // iOS: write to cache and share
-  const file = new File(Paths.cache, `${fileName}.json`);
+  const file = new File(Paths.cache, `${fileName}.${extension}`);
   if (file.exists) {
     file.delete();
   }
   file.create();
-  file.write(jsonData);
+  file.write(data, { encoding });
 
   const filePath = file.uri;
   const canShare = await Sharing.isAvailableAsync();
 
   if (canShare) {
     setIsLoading?.(true);
-    await Sharing.shareAsync(filePath, {
-      mimeType: 'application/json',
-      dialogTitle: 'Export Car List',
-    });
-    setIsLoading?.(false);
+    try {
+      await Sharing.shareAsync(filePath, { mimeType, UTI: uti, dialogTitle });
+    } finally {
+      setIsLoading?.(false);
+    }
     return { success: true, filePath, shared: true };
   }
 

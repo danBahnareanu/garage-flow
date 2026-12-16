@@ -4,7 +4,7 @@ import { Car } from '@/features/cars/types/car.types';
 import { persistToDocuments, resolveLocalUri } from '@/features/cars/utils/mediaStorage';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Linking, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ImageCropPicker from 'react-native-image-crop-picker';
 
 const IMAGE_ASPECT = 16 / 9;
@@ -45,6 +45,25 @@ const cropperOptions = {
 
 const isPickerCancelled = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { code?: string }).code === 'E_PICKER_CANCELLED';
+
+const PERMISSION_ERROR_CODES = ['E_NO_LIBRARY_PERMISSION', 'E_NO_CAMERA_PERMISSION'];
+
+const isPermissionDenied = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  PERMISSION_ERROR_CODES.includes((error as { code?: string }).code ?? '');
+
+// iOS never re-prompts after a denial, so the only way back is the Settings app.
+const showPhotoPermissionAlert = () => {
+  Alert.alert(
+    'Photo access needed',
+    'Garage Flow needs access to your photos to add a picture of your car. You can allow access in Settings.',
+    [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => Linking.openSettings() },
+    ],
+  );
+};
 
 interface BasicInfoSectionProps {
   car: Car;
@@ -93,6 +112,10 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
       setImageUrl(persistToDocuments(image.path, 'car-image'));
     } catch (error) {
       if (isPickerCancelled(error)) return;
+      if (isPermissionDenied(error)) {
+        showPhotoPermissionAlert();
+        return;
+      }
       console.error('Image pick error:', error);
       Alert.alert('Error', 'Could not load the selected image. Please try again.');
     }
@@ -111,6 +134,10 @@ export const BasicInfoSection: React.FC<BasicInfoSectionProps> = ({ car, onSave 
       setImageUrl(persistToDocuments(image.path, 'car-image'));
     } catch (error) {
       if (isPickerCancelled(error)) return;
+      if (isPermissionDenied(error)) {
+        showPhotoPermissionAlert();
+        return;
+      }
       console.error('Image crop error:', error);
       Alert.alert('Error', 'Could not crop the image. Try selecting it again.');
     }

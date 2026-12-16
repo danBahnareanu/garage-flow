@@ -1,19 +1,23 @@
 import { Colors } from '@/constants/colors';
 import { BottomSheetModal } from '@/features/cars/components/BottomSheetModal';
 import { ContextMenu } from '@/features/cars/components/ContextMenu';
+import { MenuButton } from '@/features/cars/components/DropdownMenu';
 import { CostBreakdownChart } from '@/features/cars/components/CostBreakdownChart';
 import { ItemEditorModal } from '@/features/cars/components/ItemEditorModal';
 import { PickerModal } from '@/features/cars/components/PickerModal';
+import { RunningCostMenu } from '@/features/cars/components/RunningCostMenu';
 import { TAXONOMY_NEUTRAL } from '@/features/cars/constants/colors';
 import { useDatePicker } from '@/features/cars/hooks/useDatePicker';
 import useCarStore from '@/features/cars/store/carList.store';
 import { styles } from '@/features/cars/styles/runningCost.styles';
 import { Car, CATEGORIES, MaintenanceRecord, ReplacedPart } from '@/features/cars/types/car.types';
 import { generateId } from '@/features/cars/types/editCarDetail.types';
+import { exportRunningCostsToXlsx } from '@/features/cars/utils/runningCostExport';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Pressable,
@@ -56,6 +60,12 @@ const RunningCostScreen = () => {
     categories,
     maintTypes,
   } = useCarStore();
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  // Deferred until the menu's modal has fully closed (iOS can't present the
+  // share sheet while another modal is dismissing)
+  const pendingAfterMenuClose = useRef<(() => void) | null>(null);
 
   // Modal state
   const [modalVisible, setModalVisible] = useState(false);
@@ -121,6 +131,19 @@ const RunningCostScreen = () => {
 
   const totalCosts = maintenanceHistory.reduce((sum, r) => sum + r.cost, 0);
   const hasCostData = totalCosts > 0;
+
+  const handleExportXlsx = async () => {
+    try {
+      const result = await exportRunningCostsToXlsx(car, setIsExporting);
+      if (result.success && !result.shared) {
+        Alert.alert('Export Complete', 'Spreadsheet saved successfully.');
+      }
+    } catch (error) {
+      setIsExporting(false);
+      console.error('Running cost export error:', error);
+      Alert.alert('Export Failed', 'Could not export running costs. Please try again.');
+    }
+  };
 
   const sortedRecords = [...maintenanceHistory].sort(
     (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
@@ -291,6 +314,17 @@ const handleDeleteTaxonomyWithContext = (kind: 'category' | 'type', item: Taxono
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+      <Stack.Screen
+        options={{
+          headerRight: () => {
+            if (maintenanceHistory.length === 0) return null;
+            if (isExporting) {
+              return <ActivityIndicator size="small" color={Colors.white} style={localStyles.headerSpinner} />;
+            }
+            return <MenuButton onPress={() => setMenuVisible(true)} />;
+          },
+        }}
+      />
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.contentContainer}>
         {/* Header with total */}
         <View style={styles.headerSection}>
@@ -342,6 +376,20 @@ const handleDeleteTaxonomyWithContext = (kind: 'category' | 'type', item: Taxono
           );
         })}
       </ScrollView>
+
+      <RunningCostMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        onClosed={() => {
+          const pending = pendingAfterMenuClose.current;
+          pendingAfterMenuClose.current = null;
+          pending?.();
+        }}
+        onExportXlsx={() => {
+          pendingAfterMenuClose.current = handleExportXlsx;
+          setMenuVisible(false);
+        }}
+      />
 
       <ContextMenu
         visible={contextRecord !== null}
@@ -619,6 +667,9 @@ const handleDeleteTaxonomyWithContext = (kind: 'category' | 'type', item: Taxono
 };
 
 const localStyles = StyleSheet.create({
+  headerSpinner: {
+    padding: 8,
+  },
   categoryIcon: {
     width: 24,
     height: 24,

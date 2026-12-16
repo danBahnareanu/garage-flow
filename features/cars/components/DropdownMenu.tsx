@@ -25,6 +25,29 @@ interface DropdownMenuProps {
   onDeleteCar: (car: Car) => void;
 }
 
+interface MenuItemProps {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+/** A row in a bottom-sheet menu. */
+export const MenuItem: React.FC<MenuItemProps> = ({ icon, label, onPress, danger, disabled }) => {
+  const color = danger ? Colors.danger : Colors.textPrimary;
+  return (
+    <TouchableOpacity
+      style={[styles.menuItem, disabled && styles.menuItemDisabled]}
+      onPress={onPress}
+      disabled={disabled}
+    >
+      <Ionicons name={icon} size={24} color={color} />
+      <Text style={[styles.menuItemText, { color }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+};
+
 export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   visible,
   onClose,
@@ -50,17 +73,11 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
       onClose={onClose}
       onClosed={onClosed}
       dragArea={showDeleteList ? 'handle' : 'full'}
-      contentStyle={styles.sheetContent}
+      contentStyle={menuStyles.sheetContent}
     >
       {showDeleteList ? (
         <>
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => setShowDeleteList(false)}
-          >
-            <Ionicons name="arrow-back" size={24} color={Colors.textPrimary} />
-            <Text style={styles.menuItemText}>Back</Text>
-          </TouchableOpacity>
+          <MenuItem icon="arrow-back" label="Back" onPress={() => setShowDeleteList(false)} />
 
           <Text style={styles.deleteListHeader}>Select car to delete</Text>
 
@@ -93,45 +110,11 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
         </>
       ) : (
         <>
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={onAddNewCar}
-          >
-            <Ionicons name="add-circle-outline" size={24} color={Colors.textPrimary} />
-            <Text style={styles.menuItemText}>Add New Car</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => setShowDeleteList(true)}
-          >
-            <Ionicons name="trash-outline" size={24} color={Colors.danger} />
-            <Text style={[styles.menuItemText, { color: Colors.danger }]}>Delete Car</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={onExportCarList}
-          >
-            <Ionicons name="share-outline" size={24} color={Colors.textPrimary} />
-            <Text style={styles.menuItemText}>Export Car List</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={onImportCarList}
-          >
-            <Ionicons name="download-outline" size={24} color={Colors.textPrimary} />
-            <Text style={styles.menuItemText}>Import Car List</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={onNotificationSettings}
-          >
-            <Ionicons name="notifications-outline" size={24} color={Colors.textPrimary} />
-            <Text style={styles.menuItemText}>Notification Settings</Text>
-          </TouchableOpacity>
+          <MenuItem icon="add-circle-outline" label="Add New Car" onPress={onAddNewCar} />
+          <MenuItem icon="trash-outline" label="Delete Car" onPress={() => setShowDeleteList(true)} danger />
+          <MenuItem icon="share-outline" label="Export Car List" onPress={onExportCarList} />
+          <MenuItem icon="download-outline" label="Import Car List" onPress={onImportCarList} />
+          <MenuItem icon="notifications-outline" label="Notification Settings" onPress={onNotificationSettings} />
         </>
       )}
     </BottomSheetModal>
@@ -142,11 +125,14 @@ export const MenuButton: React.FC<{ onPress: () => void }> = ({ onPress }) => (
   <HeaderIconButton icon="ellipsis-horizontal" onPress={onPress} accessibilityLabel="Open menu" />
 );
 
-const styles = StyleSheet.create({
+export const menuStyles = StyleSheet.create({
   sheetContent: {
     paddingBottom: 40,
     minHeight: '30%',
   },
+});
+
+const styles = StyleSheet.create({
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -155,6 +141,9 @@ const styles = StyleSheet.create({
     marginVertical: 4,
     borderRadius: 12,
     backgroundColor: Colors.background,
+  },
+  menuItemDisabled: {
+    opacity: 0.5,
   },
   menuItemText: {
     color: Colors.textPrimary,

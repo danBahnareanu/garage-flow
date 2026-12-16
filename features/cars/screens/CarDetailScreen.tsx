@@ -5,8 +5,9 @@ import { Car } from '@/features/cars/types/car.types';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -48,7 +49,7 @@ const getLatestMaintenance = (car: Car) => {
   // Find the latest nextServiceDate across all records
   const nextServiceDate = records
     .map(r => r.nextServiceDate)
-    .filter((d): d is string => !!d)
+    .filter((d): d is string => !!d && !isNaN(new Date(d).getTime()))
     .sort()
     .pop();
 
@@ -72,6 +73,7 @@ const CarDetailScreen = () => {
   const car = useCarStore((state) => state.cars.find(c => c.id === id));
   const maintTypes = useCarStore((state) => state.maintTypes);
   const categories = useCarStore((state) => state.categories);
+  const [showMaintenanceInfo, setShowMaintenanceInfo] = useState(false);
 
   if (!car) {
     return (
@@ -350,8 +352,31 @@ const CarDetailScreen = () => {
           </View>
           <View style={[styles.sectionHeader, styles.maintenanceSection]}>
             <Ionicons name="build" size={24} color={Colors.primary} />
-            <Text style={[styles.sectionTitle, { flex: 1 }]}>Maintenance History</Text>
+            <Text style={styles.sectionTitle}>Maintenance History</Text>
+            {/* Own Pressable so tapping the icon doesn't trigger the section's navigation */}
+            <Pressable
+              onPress={() => setShowMaintenanceInfo((v) => !v)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="About maintenance summary"
+              style={styles.infoIconButton}
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={20}
+                color={Colors.textMuted}
+                style={styles.infoIcon}
+              />
+            </Pressable>
+            <View style={{ flex: 1 }} />
           </View>
+          {showMaintenanceInfo && (
+            <View style={styles.infoNote}>
+              <Text style={styles.infoNoteText}>
+                Only Oils & Filters records are summarized here as next service date and mileage. See all categories in Costs & Maintenance.
+              </Text>
+            </View>
+          )}
           <View style={styles.sectionContent}>
             {car.currentMileage !== undefined && (
               <View style={styles.infoRow}>
@@ -367,14 +392,16 @@ const CarDetailScreen = () => {
                     {new Date(latestMaintenance.date).toLocaleDateString()}
                   </Text>
                 </View>
-                {latestMaintenance.nextServiceDate && (
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Next Service:</Text>
+                <View style={styles.infoRow}>
+                  <Text style={styles.infoLabel}>Next Service:</Text>
+                  {latestMaintenance.nextServiceDate ? (
                     <Text style={styles.infoValue}>
                       {new Date(latestMaintenance.nextServiceDate).toLocaleDateString()}
                     </Text>
-                  </View>
-                )}
+                  ) : (
+                    <Text style={[styles.infoValue, { color: Colors.textMuted }]}>Not scheduled</Text>
+                  )}
+                </View>
                 {latestMaintenance.nextServiceMileage !== undefined && (
                   <View style={styles.infoRow}>
                     <Text style={styles.infoLabel}>Next Service Mileage:</Text>
@@ -582,6 +609,27 @@ const styles = StyleSheet.create({
   },
   sectionContent: {
     gap: 12,
+  },
+  // Match the 20pt title's line box so the icon sits on the text's vertical centre
+  infoIconButton: {
+    height: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  infoIcon: {
+    lineHeight: 30,
+    includeFontPadding: false, // Android: drop extra glyph padding that shifts the icon down
+  },
+  infoNote: {
+    backgroundColor: Colors.background,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
+  infoNoteText: {
+    color: Colors.textSoft,
+    fontSize: 13,
+    lineHeight: 18,
   },
   infoRow: {
     flexDirection: 'row',

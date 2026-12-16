@@ -24,8 +24,9 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/adaptive-icon.png",
+        "backgroundImage": "./assets/icons/adaptive-icon-background.png",
         "monochrome": "./assets/icons/adaptive-icon.png",
-        "backgroundColor": "#7142CD"
+        "backgroundColor": "#1C1643"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.technologylabs.garageflow"
@@ -40,13 +41,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icons/splash-icon-dark.png",
+          "image": "./assets/icons/splash-icon-light.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#7142CD",
+          "backgroundColor": "#3D2F8A",
           "dark": {
-            "image": "./assets/icons/splash-icon-light.png",
-            "backgroundColor": "#2C1F5E"
+            "image": "./assets/icons/splash-icon-dark.png",
+            "backgroundColor": "#1C1643"
           }
         }
       ],

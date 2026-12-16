@@ -17,10 +17,18 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { recheckAllNotifications, setupNotificationHandler } from '../utils/notificationService';
 
-const daysUntil = (isoDate: string): number =>
-  Math.ceil((new Date(isoDate).getTime() - Date.now()) / 86_400_000);
+type StatusLabel = { text: string; color: string };
 
-const daysLabel = (days: number): { text: string; color: string } => {
+const parseTime = (isoDate?: string): number | null => {
+  if (!isoDate) return null;
+  const time = new Date(isoDate).getTime();
+  return isNaN(time) ? null : time;
+};
+
+const daysUntil = (time: number): number =>
+  Math.ceil((time - Date.now()) / 86_400_000);
+
+const daysLabel = (days: number): StatusLabel => {
   if (days < 0)  return { text: 'Expired',    color: Colors.danger };
   if (days === 0) return { text: 'Today',      color: Colors.danger };
   if (days <= 14) return { text: `${days} days left`,   color: Colors.warningStrong };
@@ -28,24 +36,50 @@ const daysLabel = (days: number): { text: string; color: string } => {
   return              { text: `${days} days left`,   color: Colors.success };
 };
 
-const getInsuranceDays = (car: Car) => {
+const NO_DATE: StatusLabel = { text: 'No date set', color: Colors.textMuted };
+
+/** Latest valid timestamp among the given dates, or null if none parse. */
+const latestTime = (dates: (string | undefined)[]): number | null =>
+  dates.reduce<number | null>((max, d) => {
+    const t = parseTime(d);
+    return t !== null && (max === null || t > max) ? t : max;
+  }, null);
+
+/** null => no insurance records at all. */
+const getInsuranceDays = (car: Car): StatusLabel | null => {
   const records = car.insuranceHistory;
   if (!records?.length) return null;
-  const latest = records.reduce((a, b) =>
-    new Date(a.expiryDate) > new Date(b.expiryDate) ? a : b
-  );
-  return daysLabel(daysUntil(latest.expiryDate));
+  const latest = latestTime(records.map(r => r.expiryDate));
+  return latest === null ? NO_DATE : daysLabel(daysUntil(latest));
 };
 
-const getServiceDays = (car: Car) => {
-  const records = car.maintenanceHistory;
+/** null => no oil service records at all. */
+const getServiceDays = (car: Car): StatusLabel | null => {
+  const records = car.maintenanceHistory?.filter(r => r.category === 'Oils & Filters');
   if (!records?.length) return null;
-  const soonest = records
-    .filter(r => r.category === 'Oils & Filters')
-    .sort((a, b) => new Date(b.nextServiceDate!).getTime() - new Date(a.nextServiceDate!).getTime())[0];
-  if (!soonest) return null;
-  return daysLabel(daysUntil(soonest.nextServiceDate!));
+  const latest = latestTime(records.map(r => r.nextServiceDate));
+  return latest === null ? NO_DATE : daysLabel(daysUntil(latest));
 };
+
+const StatusCell = ({
+  icon,
+  label,
+  status,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  status: StatusLabel | null;
+}) => (
+  <View style={styles.statusCell}>
+    <View style={styles.statusLabelRow}>
+      <Ionicons name={icon} size={16} color={Colors.primary} />
+      <Text style={styles.statusLabel}>{label}</Text>
+    </View>
+    <Text style={[styles.statusDays, { color: status?.color ?? Colors.textMuted }]}>
+      {status?.text ?? 'No records'}
+    </Text>
+  </View>
+);
 
 const CarCard = ({ item, selected, onPress }: { item: Car; selected: boolean; onPress: () => void }) => {
   const insurance = getInsuranceDays(item);
@@ -91,33 +125,11 @@ const CarCard = ({ item, selected, onPress }: { item: Car; selected: boolean; on
       </Text>
 
       {/* Row 5 — Insurance & Service */}
-      {(insurance || service) ? (
-        <View style={styles.statusRow}>
-          {insurance ? (
-            <View style={styles.statusCell}>
-              <View style={styles.statusLabelRow}>
-                <Ionicons name="shield-checkmark" size={16} color={Colors.primary} />
-                <Text style={styles.statusLabel}>Insurance</Text>
-              </View>
-              <Text style={[styles.statusDays, { color: insurance.color }]}>
-                {insurance.text}
-              </Text>
-            </View>
-          ) : <View style={styles.statusCell} />}
-          <View style={styles.statusDivider} />
-          {service ? (
-            <View style={styles.statusCell}>
-              <View style={styles.statusLabelRow}>
-                <Ionicons name="build" size={16} color={Colors.primary} />
-                <Text style={styles.statusLabel}>Service</Text>
-              </View>
-              <Text style={[styles.statusDays, { color: service.color }]}>
-                {service.text}
-              </Text>
-            </View>
-          ) : <View style={styles.statusCell} />}
-        </View>
-      ) : null}
+      <View style={styles.statusRow}>
+        <StatusCell icon="shield-checkmark" label="Insurance" status={insurance} />
+        <View style={styles.statusDivider} />
+        <StatusCell icon="build" label="Service" status={service} />
+      </View>
     </TouchableOpacity>
   );
 };
@@ -217,6 +229,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     padding: 20,
+    paddingTop: 0
   },
 
   // Card
